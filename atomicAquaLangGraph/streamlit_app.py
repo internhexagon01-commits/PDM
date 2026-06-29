@@ -789,33 +789,56 @@ if st.session_state.pending_scint_run:
         )
 
         if ok:
+            # Show a live status container while Lambda works
+            _steps_scint = [
+                "📥 Loading parsed database from cloud...",
+                "🔬 Running scintillation flag detection...",
+                "📊 Computing epoch health rollup...",
+                "🌍 Evaluating geographic and temporal context...",
+                "🧠 Generating scintillation report...",
+            ]
+            status_ph = st.empty()
+
             def _scint_lambda_stream():
-                # Yield immediate feedback so the chat bubble appears instantly
-                yield "🔬 *Running scintillation analysis...*\n\n"
-                last_len = 0
-                # Wait for the stream file to have actual LLM content
-                # (skip the placeholder text we just yielded)
-                start    = _time.time()
-                first_real = False
+                last_len    = 0
+                start       = _time.time()
+                step_idx    = 0
+                last_status = ""
+
+                # Show first step immediately
+                with status_ph.container():
+                    with st.chat_message("assistant", avatar="🛰"):
+                        st.markdown(f"*{_steps_scint[0]}*")
+
                 while _time.time() - start < 600:
-                    _time.sleep(0.5)
+                    _time.sleep(0.8)
+                    elapsed = int(_time.time() - start)
+
+                    # Advance step indicator every ~8 seconds
+                    new_idx = min(step_idx + (elapsed // 8), len(_steps_scint) - 1)
+                    if new_idx != step_idx:
+                        step_idx = new_idx
+                        with status_ph.container():
+                            with st.chat_message("assistant", avatar="🛰"):
+                                st.markdown(f"*{_steps_scint[step_idx]}*")
+
+                    # Check if done
                     result = poll_result(scint_lambda_sid)
                     if result and result.get("done"):
+                        status_ph.empty()
                         final = result.get("result", "")
-                        if not first_real:
-                            # Replace the placeholder with a line break before real content
-                            yield "\n"
                         if len(final) > last_len:
                             yield final[last_len:]
                         return
+
+                    # Stream incremental tokens as they arrive
                     stream_text = poll_stream(scint_lambda_sid)
                     if stream_text and len(stream_text) > last_len:
-                        if not first_real:
-                            # Clear the placeholder line when real content arrives
-                            yield "\n"
-                            first_real = True
+                        status_ph.empty()
                         yield stream_text[last_len:]
                         last_len = len(stream_text)
+
+                status_ph.empty()
                 yield "\n\n⚠️ Scintillation analysis timed out."
 
             with st.chat_message("assistant"):
@@ -918,30 +941,51 @@ if (
         else:
             _use_lambda = True
 
-            # Stream display: poll S3 every 500ms and yield new chars as they arrive
+            # Live status container while Lambda works — updates every few seconds
+            _steps_qa = [
+                "📂 Loading parsed database from cloud...",
+                "🔍 Identifying evidence requirements...",
+                "📊 Running analysis tools in parallel...",
+                "🔗 Correlating telemetry evidence...",
+                "🧠 Generating correlated analysis...",
+            ]
+            qa_status_ph = st.empty()
+
+            # Stream display: poll S3 and show live step updates
             def _lambda_stream():
-                # Yield immediately so the chat bubble opens at once
-                yield "🧠 *Analysing...*\n\n"
-                last_len   = 0
-                start      = _time.time()
-                first_real = False
+                last_len    = 0
+                start       = _time.time()
+                step_idx    = 0
+
+                with qa_status_ph.container():
+                    with st.chat_message("assistant", avatar="🛰"):
+                        st.markdown(f"*{_steps_qa[0]}*")
+
                 while _time.time() - start < 600:
-                    _time.sleep(0.5)
+                    _time.sleep(0.8)
+                    elapsed = int(_time.time() - start)
+
+                    new_idx = min(step_idx + (elapsed // 8), len(_steps_qa) - 1)
+                    if new_idx != step_idx:
+                        step_idx = new_idx
+                        with qa_status_ph.container():
+                            with st.chat_message("assistant", avatar="🛰"):
+                                st.markdown(f"*{_steps_qa[step_idx]}*")
+
                     result = poll_result(lambda_session_id)
                     if result and result.get("done"):
+                        qa_status_ph.empty()
                         final = result.get("result", "")
-                        if not first_real:
-                            yield "\n"
                         if len(final) > last_len:
                             yield final[last_len:]
                         return
                     stream_text = poll_stream(lambda_session_id)
                     if stream_text and len(stream_text) > last_len:
-                        if not first_real:
-                            yield "\n"
-                            first_real = True
+                        qa_status_ph.empty()
                         yield stream_text[last_len:]
                         last_len = len(stream_text)
+
+                qa_status_ph.empty()
                 yield "\n\n⚠️ Response timed out."
 
             with st.chat_message("assistant"):
