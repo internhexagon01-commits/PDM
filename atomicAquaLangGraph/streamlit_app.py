@@ -790,18 +790,30 @@ if st.session_state.pending_scint_run:
 
         if ok:
             def _scint_lambda_stream():
+                # Yield immediate feedback so the chat bubble appears instantly
+                yield "🔬 *Running scintillation analysis...*\n\n"
                 last_len = 0
+                # Wait for the stream file to have actual LLM content
+                # (skip the placeholder text we just yielded)
                 start    = _time.time()
+                first_real = False
                 while _time.time() - start < 600:
                     _time.sleep(0.5)
                     result = poll_result(scint_lambda_sid)
                     if result and result.get("done"):
                         final = result.get("result", "")
+                        if not first_real:
+                            # Replace the placeholder with a line break before real content
+                            yield "\n"
                         if len(final) > last_len:
                             yield final[last_len:]
                         return
                     stream_text = poll_stream(scint_lambda_sid)
                     if stream_text and len(stream_text) > last_len:
+                        if not first_real:
+                            # Clear the placeholder line when real content arrives
+                            yield "\n"
+                            first_real = True
                         yield stream_text[last_len:]
                         last_len = len(stream_text)
                 yield "\n\n⚠️ Scintillation analysis timed out."
@@ -908,20 +920,26 @@ if (
 
             # Stream display: poll S3 every 500ms and yield new chars as they arrive
             def _lambda_stream():
-                last_len = 0
-                start    = _time.time()
+                # Yield immediately so the chat bubble opens at once
+                yield "🧠 *Analysing...*\n\n"
+                last_len   = 0
+                start      = _time.time()
+                first_real = False
                 while _time.time() - start < 600:
                     _time.sleep(0.5)
-                    # Check done first
                     result = poll_result(lambda_session_id)
                     if result and result.get("done"):
                         final = result.get("result", "")
+                        if not first_real:
+                            yield "\n"
                         if len(final) > last_len:
                             yield final[last_len:]
                         return
-                    # Poll stream for incremental tokens
                     stream_text = poll_stream(lambda_session_id)
                     if stream_text and len(stream_text) > last_len:
+                        if not first_real:
+                            yield "\n"
+                            first_real = True
                         yield stream_text[last_len:]
                         last_len = len(stream_text)
                 yield "\n\n⚠️ Response timed out."
