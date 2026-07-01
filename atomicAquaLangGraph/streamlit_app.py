@@ -830,11 +830,11 @@ if st.session_state.pending_scint_run:
             # Clear step indicator — answer bubble opens now
             scint_status_ph.empty()
 
-            def _scint_lambda_stream():
-                nonlocal last_len, first_token
-                if first_token is None:
+            def _scint_lambda_stream(_ll=last_len, _ft=first_token):
+                ll = _ll
+                if _ft is None:
                     yield "⚠️ Scintillation analysis timed out."; return
-                typ, data = first_token
+                typ, data = _ft
                 if typ == "done":
                     yield data; return
                 yield data
@@ -843,13 +843,13 @@ if st.session_state.pending_scint_run:
                     result = poll_result(scint_lambda_sid)
                     if result and result.get("done"):
                         final = result.get("result", "")
-                        if len(final) > last_len:
-                            yield final[last_len:]
+                        if len(final) > ll:
+                            yield final[ll:]
                         return
                     stream_text = poll_stream(scint_lambda_sid)
-                    if stream_text and len(stream_text) > last_len:
-                        yield stream_text[last_len:]
-                        last_len = len(stream_text)
+                    if stream_text and len(stream_text) > ll:
+                        yield stream_text[ll:]
+                        ll = len(stream_text)
                 yield "\n\n⚠️ Scintillation analysis timed out."
 
             with st.chat_message("assistant"):
@@ -991,11 +991,11 @@ if (
 
             qa_status_ph.empty()
 
-            def _lambda_stream():
-                nonlocal qa_last_len, qa_first_token
-                if qa_first_token is None:
+            def _lambda_stream(_ll=qa_last_len, _ft=qa_first_token):
+                ll = _ll
+                if _ft is None:
                     yield "⚠️ Response timed out."; return
-                typ, data = qa_first_token
+                typ, data = _ft
                 if typ == "done":
                     yield data; return
                 yield data
@@ -1004,13 +1004,13 @@ if (
                     result = poll_result(lambda_session_id)
                     if result and result.get("done"):
                         final = result.get("result", "")
-                        if len(final) > qa_last_len:
-                            yield final[qa_last_len:]
+                        if len(final) > ll:
+                            yield final[ll:]
                         return
                     stream_text = poll_stream(lambda_session_id)
-                    if stream_text and len(stream_text) > qa_last_len:
-                        yield stream_text[qa_last_len:]
-                        qa_last_len = len(stream_text)
+                    if stream_text and len(stream_text) > ll:
+                        yield stream_text[ll:]
+                        ll = len(stream_text)
                 yield "\n\n⚠️ Response timed out."
 
             with st.chat_message("assistant"):
