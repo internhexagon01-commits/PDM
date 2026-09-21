@@ -2,7 +2,7 @@
 headless = true
 enableCORS = false
 port = 8501
-maxUploadSize = 350
+maxUploadSize = 500
 maxMessageSize = 400
 enableXsrfProtection = false
 
