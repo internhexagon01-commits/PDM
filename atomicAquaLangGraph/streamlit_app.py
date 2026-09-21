@@ -1,4 +1,5 @@
 import sys
+import sys; sys.stdout.reconfigure(line_buffering=True); print("[APP] script run", flush=True)
 import os
 import base64
 from pathlib import Path
